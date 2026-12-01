@@ -1,72 +1,119 @@
-# riemann-hypothesis
+# riemann-hypothesis-original
 
-[![checks](https://github.com/Deicyde/riemann-hypothesis/actions/workflows/checks.yml/badge.svg)](https://github.com/Deicyde/riemann-hypothesis/actions/workflows/checks.yml)
+[![preservation and challenge checks](https://github.com/homeowmorphism/riemann-hypothesis-original/actions/workflows/checks.yml/badge.svg)](https://github.com/homeowmorphism/riemann-hypothesis-original/actions/workflows/checks.yml)
 
-A [Comparator](https://github.com/leanprover/comparator) setup for the Lean formalization that
-claims a proof of the Riemann Hypothesis, and of GRH for Dirichlet L-functions, announced on
-2026-11-20 at <https://alpo.ge/remark.pdf>.
+This repository preserves Levent Alpöge's Lean submission claiming proofs of the Riemann
+hypothesis and the generalized Riemann hypothesis for Dirichlet L-functions, announced on 2026-11-20 at [alpo.ge/remark.pdf](https://web.archive.org/web/20261120141958/https://alpo.ge/remark.pdf).
 
-This repository is the submission, unmodified, plus what Comparator needs and the submission
-does not include:
+The repository adds two things around the submission:
 
-| File | What it is |
-|---|---|
-| [`src/Challenge.lean`](src/Challenge.lean) | the five theorems, stated in a file that imports only Mathlib |
-| [`comparator.json`](comparator.json) | the Comparator config |
-| [`export-targets.txt`](export-targets.txt) | the declarations to export |
-| [`verification/`](verification/NOTES.md) | our notes, and the results once there are some |
+- a download of the compiled files, so that you can open the proof in Lean without compiling it;
+- a setup for [Comparator](https://github.com/leanprover/comparator), a tool that checks that a
+  Lean proof proves the theorems it claims.
 
-## What is claimed
+Work on the proof continues in
+[leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis).
+Its [`alpoge` branch](https://github.com/leanprover-community/riemann-hypothesis/tree/alpoge)
+cleans up and upgrades this submission. Its
+[`main` branch](https://github.com/leanprover-community/riemann-hypothesis/tree/main) improves a
+copy of [lsernau/grh-lean](https://github.com/lsernau/grh-lean), a shorter rewriting of the
+proof.
 
-| Theorem in `Main.lean` | Statement |
+## Theorem statements
+
+[`src/Main.lean`](src/Main.lean) claims five theorems:
+
+| Theorem | Statement |
 |---|---|
 | `riemannHypothesis` | Mathlib's `RiemannHypothesis` |
-| `riemannZeta_eq_zero_re` | the same, written out |
+| `riemannZeta_eq_zero_re` | the same statement as riemannHypothesis, spelled out: every zero of ζ other than −2, −4, −6, … has Re s = 1/2 |
 | `LFunction_ne_zero_of_half_lt_re` | L(χ, s) ≠ 0 for Re s > 1/2, for every modulus and every Dirichlet character, except the trivial character at s = 1 |
 | `LFunction_eq_zero_re` | every zero of L(χ, s) with 0 < Re s < 1 has Re s = 1/2 |
-| `LFunction_eq_zero_re_of_isPrimitive` | the same, for primitive characters |
+| `LFunction_eq_zero_re_of_isPrimitive` | the special case of LFunction_eq_zero_re for primitive characters |
 
-## Checking it
+[`src/Statements.lean`](src/Statements.lean) is part of the submission. It imports only Mathlib
+and defines the statements of the last four theorems. `Main.lean` imports it.
+
+[`src/Challenge.lean`](src/Challenge.lean) was added for the Comparator check. It imports only
+Mathlib, repeats those four definitions word for word, and declares the same five theorems with
+`sorry` in place of the proofs.
+
+Comparator checks that `Main.lean` proves exactly those statements and that it uses no axioms
+other than `propext`, `Quot.sound` and `Classical.choice`.
+
+## Building from cache
+
+To explore the submission in Lean without compiling it, download the compiled files:
 
 ```bash
-export LEAN_ABORT_ON_PANIC=1   # as Comparator sets it: stop on an internal error, don't continue
-export MATHLIB_CACHE_GET_URL=https://cache.mathlib.org/mathlib4   # Mathlib's current cache server
-
-# 1. Export the challenge. Clean clone at $CLEAN, Lean v4.33.1.
-cd "$CLEAN"
 lake exe cache get
-lake build Challenge
-lake env lean4export Challenge -- $(cat export-targets.txt) > challenge.export
-
-# 2. Build the solution. Second clone, inside a sandbox with no network. Takes hours.
-lake exe cache get      # before entering the sandbox
-lake build Main         # inside the sandbox
-
-# 3. Export the solution. Still inside the sandbox; only solution.export comes out.
-lake env lean4export Main -- $(cat "$CLEAN/export-targets.txt") > solution.export
-
-# 4. Judge. Lean v4.36.0, from an empty directory, with the config from the clean clone.
-lake comparator --config "$CLEAN/comparator.json" \
-  --challenge-from-export "$CLEAN/challenge.export" --solution-from-export solution.export
+lake build --no-build
 ```
 
-What to know before running it:
+The second command should end with `All targets up-to-date`. The download needs about 105 GB of
+free disk.
 
-- **Two Lean versions.** The project is pinned to Lean `v4.33.1`, and `lake comparator` exists
-  only from Lean 4.35. So the proof is built and exported with `v4.33.1` and judged with
-  `v4.36.0`. The exporter is [lean4export](https://github.com/leanprover/lean4export) at tag
-  `v4.33.0`, built with Lean `v4.33.1`.
-- **Challenge first.** Compiling the submission runs its code, so the challenge is exported
-  where none of that code has been compiled. CI does step 1 on every push and publishes the
-  result as the `challenge-export` artifact. Its sha256 is
-  `bd484ac9886a96f26b1d9a7a59ebd45b7a70d102c015d4f31f9302bbdd6ab2b9`.
-- **Cost.** Hours on a large machine, about 100 GB of disk, and a lot of memory for step 4.
+[CACHE.md](verification/CACHE.md) says where the compiled files come from, what the download
+checks, and what it does not show.
 
-The [notes](verification/NOTES.md) have the details: where the source came from, the Lean
-version and its known kernel fixes, the tools, the sandboxes, the test of these steps, and the
-limits of what a passing run shows.
+## Building from source
+
+If you want to build the submission yourself, run these commands in a fresh clone. Compiling the
+submission runs its code, so you may want to do it in a VM or your own sandbox.
+
+```bash
+export LEAN_ABORT_ON_PANIC=1        # as Comparator does
+export LAKE_ARTIFACT_CACHE=false    # in case cache-env.sh was sourced
+MATHLIB_CACHE_GET_URL=https://cache.mathlib.org/mathlib4 lake exe mathlib/cache get
+lake build Main
+```
+
+The `mathlib/cache` command fetches Mathlib's compiled files and nothing of the submission's.
+Don't use `lake exe cache get` here, because that also downloads the prebuilt copy of the
+submission. The build takes hours on a large machine and can write around 1 TB of temporary
+files.
+
+A successful build is not a Comparator verdict. For the full Comparator check, follow
+[CHECKING.md](verification/CHECKING.md) from the start. It covers the sandbox, building,
+exporting and checking the submission.
+
+[RESULTS.md](verification/RESULTS.md) records who has built and checked the frozen submission,
+and what they found.
+
+## What is frozen
+
+The source, the Lean version (v4.33.1) and the dependency versions are the ones in the archive
+that Alpöge published on alpo.ge. The first commit, tagged `as-published`, is that archive's
+`lean/` directory with nothing changed.
+
+A few additions for the Comparator check and the build cache are frozen as well:
+`src/Challenge.lean`, `comparator.json`, `export-targets.txt` and two marked blocks in
+`lakefile.toml`.
+
+Every frozen file is identical to its copy in
+[leanprover-community/riemann-hypothesis at commit `ab0b7522`](https://github.com/leanprover-community/riemann-hypothesis/tree/ab0b7522a5ccc9b8530edf475af5088f8f6464aa).
+That is the last commit on that repository's `alpoge` branch before anyone edited the published
+source.
+
+Two scripts check the frozen files:
+
+```bash
+scripts/check-frozen.sh    # compare with the pinned Git objects; requires full Git history
+scripts/check-archive.sh   # download the 239 MB source archive and compare every file
+```
+
+The archive check downloads the archive's 14 parts from the
+[Wayback Machine's captures of alpo.ge](https://web.archive.org/web/*/alpo.ge/lean.tar.gz.part*),
+so its result does not depend on what alpo.ge serves later. If the Wayback Machine does not
+supply the archive, the check falls back to alpo.ge.
+
+CI checks source preservation and builds and exports `Challenge`.
 
 ## License
 
-The submission belongs to its author and was published without a license. It is mirrored here
-unmodified, for verification only.
+The submission belongs to its author, who published it without a license. This repository
+mirrors it unmodified, for verification only.
+
+Most of the files added around the submission come from the `alpoge` branch of
+leanprover-community/riemann-hypothesis. The rest were written for this repository. Nothing here
+is copied from the rewriting on that repository's `main` branch, which is under Apache 2.0.
